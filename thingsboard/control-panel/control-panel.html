@@ -8,42 +8,46 @@
   the same protocol esp32-mqtt-generic-board's board-overview widget verified against
   ThingsBoard 4.2.1.1 CE. Commands go over the REST two-way RPC endpoint so the board's
   reply (e.g. an invalid-parameter error) can be shown on the card.
+
+  Arabic / English: the button in the status bar switches language; the choice is kept
+  per browser. All texts are in STRINGS below.
 -->
 <div class="pt-panel" data-device-id="PASTE-DEVICE-ID-HERE">
   <div class="pt-status">
     <span class="pt-status-dot"></span>
-    <span class="pt-status-text">Checking…</span>
+    <span class="pt-status-text">…</span>
     <span class="pt-chips">
-      <span class="pt-chip" data-chip="rtc_ok">RTC</span>
-      <span class="pt-chip" data-chip="schedule_loaded">Schedule</span>
-      <span class="pt-chip" data-chip="automation_enabled">Automation</span>
+      <span class="pt-chip" data-chip="rtc_ok" data-i18n="chipRtc">RTC</span>
+      <span class="pt-chip" data-chip="schedule_loaded" data-i18n="chipSchedule">Schedule</span>
+      <span class="pt-chip" data-chip="automation_enabled" data-i18n="chipAutomation">Automation</span>
     </span>
+    <button type="button" class="pt-lang"></button>
   </div>
 
   <div class="pt-prayers">
-    <div class="pt-prayer"><div class="pt-prayer-name">Fajr</div><div class="pt-prayer-time" data-attr="fajr">--:--</div></div>
-    <div class="pt-prayer"><div class="pt-prayer-name">Dhuhr</div><div class="pt-prayer-time" data-attr="dhuhr">--:--</div></div>
-    <div class="pt-prayer"><div class="pt-prayer-name">Asr</div><div class="pt-prayer-time" data-attr="asr">--:--</div></div>
-    <div class="pt-prayer"><div class="pt-prayer-name">Maghrib</div><div class="pt-prayer-time" data-attr="maghrib">--:--</div></div>
-    <div class="pt-prayer"><div class="pt-prayer-name">Isha</div><div class="pt-prayer-time" data-attr="isha">--:--</div></div>
+    <div class="pt-prayer"><div class="pt-prayer-name" data-prayer="0"></div><div class="pt-prayer-time" data-attr="fajr">--:--</div></div>
+    <div class="pt-prayer"><div class="pt-prayer-name" data-prayer="1"></div><div class="pt-prayer-time" data-attr="dhuhr">--:--</div></div>
+    <div class="pt-prayer"><div class="pt-prayer-name" data-prayer="2"></div><div class="pt-prayer-time" data-attr="asr">--:--</div></div>
+    <div class="pt-prayer"><div class="pt-prayer-name" data-prayer="3"></div><div class="pt-prayer-time" data-attr="maghrib">--:--</div></div>
+    <div class="pt-prayer"><div class="pt-prayer-name" data-prayer="4"></div><div class="pt-prayer-time" data-attr="isha">--:--</div></div>
   </div>
 
   <div class="pt-relays"></div>
 
   <div class="pt-events">
-    <div class="pt-events-title">Recent events</div>
-    <div class="pt-events-list"><div class="pt-events-empty">Loading…</div></div>
+    <div class="pt-events-title" data-i18n="recentEvents">Recent events</div>
+    <div class="pt-events-list"><div class="pt-events-empty">…</div></div>
   </div>
 
   <div class="pt-footer">
-    <span>Firmware <b data-field="current_fw_version">—</b><b class="pt-fw-waiting" data-attr="fw_waiting"></b></span>
-    <span>IP <b data-attr="ip">—</b></span>
-    <span>WiFi <b data-attr="rssi">—</b></span>
-    <span>Up <b data-attr="uptime_s">—</b></span>
-    <label class="pt-auto-update"><input type="checkbox" class="pt-auto-update-box"> Auto-update</label>
-    <button type="button" class="pt-fw-install" hidden>Install now</button>
-    <button type="button" class="pt-fw-check">Check for update</button>
-    <button type="button" class="pt-reboot">Reboot</button>
+    <span><span data-i18n="firmware">Firmware</span> <b data-field="current_fw_version">—</b><b class="pt-fw-waiting" data-attr="fw_waiting"></b></span>
+    <span><span data-i18n="ip">IP</span> <b data-attr="ip">—</b></span>
+    <span><span data-i18n="wifi">WiFi</span> <b data-attr="rssi">—</b></span>
+    <span><span data-i18n="up">Up</span> <b data-attr="uptime_s">—</b></span>
+    <label class="pt-auto-update"><input type="checkbox" class="pt-auto-update-box"> <span data-i18n="autoUpdate">Auto-update</span></label>
+    <button type="button" class="pt-fw-install" hidden></button>
+    <button type="button" class="pt-fw-check" data-i18n="checkUpdate">Check for update</button>
+    <button type="button" class="pt-reboot" data-i18n="reboot">Reboot</button>
   </div>
   <div class="pt-message" hidden></div>
 </div>
@@ -62,11 +66,7 @@
 
   var TB_HOST = window.location.origin;
   var RELAY_COUNT = 4;
-  var MODES = [
-    { key: 'auto', label: 'AUTO' },
-    { key: 'on', label: 'ON' },
-    { key: 'off', label: 'OFF' }
-  ];
+  var MODES = ['auto', 'on', 'off'];
   // The firmware publishes "heartbeat" every 8 s. ThingsBoard's own "active" attribute
   // only goes stale on a ~60 s server schedule, so offline is decided here instead.
   var HEARTBEAT_KEY = 'heartbeat';
@@ -76,9 +76,164 @@
   var PENDING_TIMEOUT_MS = 10000;
   var STATUS_KEYS = ['rtc_ok', 'schedule_loaded', 'automation_enabled'];
   var ATTRIBUTE_KEYS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha', 'ip', 'rssi', 'uptime_s', 'fw_waiting', 'auto_update'];
-  var PRAYER_NAMES = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
   var MAX_RULES = 10;
   var EVENT_COUNT = 10;
+  var LANG_STORAGE_KEY = 'pt-lang';
+
+  // ---- language ----
+
+  function minutesAr(n) {
+    if (n === 1) return 'بدقيقة';
+    if (n === 2) return 'بدقيقتين';
+    if (n <= 10) return 'بـ ' + n + ' دقائق';
+    return 'بـ ' + n + ' دقيقة';
+  }
+
+  var STRINGS = {
+    en: {
+      langButton: 'عربي',
+      locale: [],
+      checking: 'Checking…', online: 'Online', offline: 'Offline',
+      chipRtc: 'RTC', chipSchedule: 'Schedule', chipAutomation: 'Automation',
+      prayers: ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'],
+      recentEvents: 'Recent events', loading: 'Loading…', noEvents: 'No events yet.',
+      eventsFailed: function(msg) { return 'Could not load events: ' + msg; },
+      firmware: 'Firmware', ip: 'IP', wifi: 'WiFi', up: 'Up', autoUpdate: 'Auto-update',
+      checkUpdate: 'Check for update', checkingUpdate: 'Checking…', reboot: 'Reboot',
+      restarting: 'Restarting…', requesting: 'Requesting…',
+      install: function(v) { return 'Install ' + v; },
+      mode: { auto: 'AUTO', on: 'ON', off: 'OFF' },
+      stateOn: 'ON', stateOff: 'OFF',
+      relay: function(n) { return 'Relay ' + n; },
+      editRules: 'Edit rules', addRule: '+ Add rule', cancel: 'Cancel', save: 'Save', saving: 'Saving…',
+      noRules: 'No rules', turnOn: 'Turn ON', turnOff: 'Turn OFF', remove: 'Remove',
+      offsetHint: 'Minutes after the prayer; negative = before',
+      describeRule: function(rule, prayer) {
+        var offset = rule.offset === 0 ? 'at ' : (Math.abs(rule.offset) + ' min ' + (rule.offset > 0 ? 'after ' : 'before '));
+        return (rule.on ? 'ON ' : 'OFF ') + offset + prayer;
+      },
+      maxRules: function(max) { return 'at most ' + max + ' rules.'; },
+      badOffset: 'offsets must be whole minutes between -1439 and 1439.',
+      noConfirm: 'no confirmation from the board yet.',
+      rulesSaved: 'rules saved.',
+      noAnswer: 'the board did not answer (offline or reconnecting)',
+      rejected: 'rejected by the board',
+      fwWaitingAuto: function(v) { return ' (update ' + v + ' installs when relays are idle)'; },
+      fwWaitingManual: function(v) { return ' (update ' + v + ' waiting for Install)'; },
+      autoUpdateSet: function(on) { return 'Automatic updates ' + (on ? 'on' : 'off') + '.'; },
+      autoUpdateErr: 'Auto-update',
+      installConfirm: function(v) { return 'Install ' + v + '? The board restarts once all relays are OFF and no rule is due in 15 minutes; relays stay OFF for about 10 seconds.'; },
+      installRequested: 'Install requested; it starts once the relays are idle.',
+      installErr: 'Install',
+      fwCheckReply: function(reply) {
+        return 'Running ' + reply.current + (reply.waiting ? '; update ' + reply.waiting + ' is waiting for the relays to be idle.' : '. Asked the server for an assigned update; if one exists it installs once the relays are idle.');
+      },
+      updateCheckErr: 'Update check',
+      rebootConfirm: 'Restart the board? All relays switch OFF for about 10 seconds while it starts.',
+      rebootErr: 'Reboot',
+      uptime: function(d, h, m) { return d > 0 ? d + 'd ' + h + 'h' : h > 0 ? h + 'h ' + m + 'm' : m + 'm'; },
+      event: function(text) { return text; }
+    },
+    ar: {
+      langButton: 'English',
+      locale: 'ar-EG-u-nu-latn',
+      checking: 'جارٍ التحقق…', online: 'متصل', offline: 'غير متصل',
+      chipRtc: 'الساعة', chipSchedule: 'الجدول', chipAutomation: 'التشغيل التلقائي',
+      prayers: ['الفجر', 'الظهر', 'العصر', 'المغرب', 'العشاء'],
+      recentEvents: 'آخر الأحداث', loading: 'جارٍ التحميل…', noEvents: 'لا توجد أحداث بعد.',
+      eventsFailed: function(msg) { return 'تعذّر تحميل الأحداث: ' + msg; },
+      firmware: 'الإصدار', ip: 'IP', wifi: 'واي فاي', up: 'مدة التشغيل', autoUpdate: 'تحديث تلقائي',
+      checkUpdate: 'البحث عن تحديث', checkingUpdate: 'جارٍ البحث…', reboot: 'إعادة التشغيل',
+      restarting: 'جارٍ إعادة التشغيل…', requesting: 'جارٍ الطلب…',
+      install: function(v) { return 'تثبيت ' + v; },
+      mode: { auto: 'تلقائي', on: 'تشغيل', off: 'إيقاف' },
+      stateOn: 'يعمل', stateOff: 'متوقف',
+      relay: function(n) { return 'ريلاي ' + n; },
+      editRules: 'تعديل القواعد', addRule: '+ إضافة قاعدة', cancel: 'إلغاء', save: 'حفظ', saving: 'جارٍ الحفظ…',
+      noRules: 'لا توجد قواعد', turnOn: 'تشغيل', turnOff: 'إيقاف', remove: 'حذف',
+      offsetHint: 'دقائق بعد الصلاة؛ القيمة السالبة = قبل الصلاة',
+      describeRule: function(rule, prayer) {
+        var action = rule.on ? 'تشغيل' : 'إيقاف';
+        if (rule.offset === 0) {
+          return action + ' عند ' + prayer;
+        }
+        return action + ' ' + (rule.offset > 0 ? 'بعد ' : 'قبل ') + prayer + ' ' + minutesAr(Math.abs(rule.offset));
+      },
+      maxRules: function(max) { return 'الحد الأقصى ' + max + ' قواعد.'; },
+      badOffset: 'الدقائق يجب أن تكون رقمًا صحيحًا بين -1439 و 1439.',
+      noConfirm: 'لم تؤكد اللوحة التغيير بعد.',
+      rulesSaved: 'تم حفظ القواعد.',
+      noAnswer: 'اللوحة لم ترد (غير متصلة أو تعيد الاتصال)',
+      rejected: 'رفضته اللوحة',
+      fwWaitingAuto: function(v) { return ' (التحديث ' + v + ' يُثبَّت عند توقف كل الريلايات)'; },
+      fwWaitingManual: function(v) { return ' (التحديث ' + v + ' بانتظار التثبيت)'; },
+      autoUpdateSet: function(on) { return 'التحديث التلقائي ' + (on ? 'مفعّل' : 'متوقف') + '.'; },
+      autoUpdateErr: 'التحديث التلقائي',
+      installConfirm: function(v) { return 'تثبيت ' + v + '؟ تعيد اللوحة التشغيل عندما تكون كل الريلايات متوقفة ولا توجد قاعدة خلال 15 دقيقة، وتبقى الريلايات متوقفة حوالي 10 ثوانٍ.'; },
+      installRequested: 'تم طلب التثبيت، ويبدأ عندما تتوقف كل الريلايات.',
+      installErr: 'التثبيت',
+      fwCheckReply: function(reply) {
+        return 'الإصدار الحالي ' + reply.current + (reply.waiting ? '، والتحديث ' + reply.waiting + ' ينتظر توقف كل الريلايات.' : '. تم سؤال الخادم عن تحديث، وإن وُجد يُثبَّت عند توقف كل الريلايات.');
+      },
+      updateCheckErr: 'البحث عن تحديث',
+      rebootConfirm: 'إعادة تشغيل اللوحة؟ تتوقف كل الريلايات حوالي 10 ثوانٍ أثناء البدء.',
+      rebootErr: 'إعادة التشغيل',
+      uptime: function(d, h, m) { return d > 0 ? d + ' يوم ' + h + ' س' : h > 0 ? h + ' س ' + m + ' د' : m + ' د'; },
+      event: translateEventAr
+    }
+  };
+
+  // The board logs events in English; these patterns match the texts in the firmware
+  // (appendEventLog calls). Anything unmatched is shown as sent.
+  function translateEventAr(text) {
+    var STATE = { ON: 'تشغيل', OFF: 'إيقاف' };
+    var MODE = { 'AUTO': 'تلقائي', 'MANUAL ON': 'تشغيل يدوي', 'MANUAL OFF': 'إيقاف يدوي' };
+    var SOURCE = { web: 'الصفحة المحلية', browser: 'المتصفح' };
+    var ENABLED = { enabled: 'مفعّل', disabled: 'متوقف', on: 'مفعّل', off: 'متوقف' };
+    function src(s) { return SOURCE[s] || s; }
+    var rules = [
+      [/^Boot$/, function() { return 'بدء التشغيل'; }],
+      [/^RTC ready$/, function() { return 'الساعة (RTC) جاهزة'; }],
+      [/^RTC not found; automation waits for NTP or browser time$/, function() { return 'الساعة (RTC) غير موجودة؛ التشغيل التلقائي ينتظر الوقت من NTP أو المتصفح'; }],
+      [/^RTC lost power; automation disabled until browser time sync$/, function() { return 'الساعة (RTC) فقدت الطاقة؛ التشغيل التلقائي متوقف حتى مزامنة الوقت من المتصفح'; }],
+      [/^RTC time failed sanity check; automation disabled$/, function() { return 'وقت الساعة (RTC) غير صحيح؛ التشغيل التلقائي متوقف'; }],
+      [/^AUTO relays held OFF$/, function() { return 'الريلايات التلقائية متوقفة لحين البدء'; }],
+      [/^Schedule loaded for today$/, function() { return 'تم تحميل جدول اليوم'; }],
+      [/^Schedule missing for today; automation disabled$/, function() { return 'لا يوجد جدول لليوم؛ التشغيل التلقائي متوقف'; }],
+      [/^Time synced from (.+); automation (enabled|disabled)$/, function(m) { return 'تمت مزامنة الوقت من ' + src(m[1]) + '؛ التشغيل التلقائي ' + ENABLED[m[2]]; }],
+      [/^Schedule CSV uploaded; automation (enabled|disabled)$/, function(m) { return 'تم رفع ملف الجدول؛ التشغيل التلقائي ' + ENABLED[m[1]]; }],
+      [/^Automation rules saved \((.+)\)$/, function(m) { return 'تم حفظ القواعد (' + src(m[1]) + ')'; }],
+      [/^Relay (\d+) rules saved \((.+)\)$/, function(m) { return 'ريلاي ' + m[1] + ': تم حفظ القواعد (' + src(m[2]) + ')'; }],
+      [/^Relay (\d+) mode (AUTO|MANUAL ON|MANUAL OFF); state (ON|OFF) \((.+)\)$/, function(m) { return 'ريلاي ' + m[1] + ': الوضع ' + MODE[m[2]] + '، الحالة ' + STATE[m[3]] + ' (' + src(m[4]) + ')'; }],
+      [/^Relay (\d+) (ON|OFF) \((AUTO|MANUAL ON|MANUAL OFF) restore\)$/, function(m) { return 'ريلاي ' + m[1] + ': ' + STATE[m[2]] + ' (استعادة الوضع ' + MODE[m[3]] + ')'; }],
+      [/^Relay (\d+) (ON|OFF) \(Auto schedule\)$/, function(m) { return 'ريلاي ' + m[1] + ': ' + STATE[m[2]] + ' (حسب الجدول)'; }],
+      [/^ThingsBoard settings saved for (.+)$/, function(m) { return 'تم حفظ إعدادات ThingsBoard لـ ' + m[1]; }],
+      [/^ThingsBoard link turned off$/, function() { return 'تم إيقاف الاتصال بـ ThingsBoard'; }],
+      [/^Automatic firmware updates (on|off) \((.+)\)$/, function(m) { return 'التحديث التلقائي ' + ENABLED[m[1]] + ' (' + src(m[2]) + ')'; }],
+      [/^Firmware install requested \((.+)\)$/, function(m) { return 'تم طلب تثبيت التحديث (' + src(m[1]) + ')'; }],
+      [/^WiFi settings saved for (.+)$/, function(m) { return 'تم حفظ إعدادات الواي فاي لشبكة ' + m[1]; }],
+      [/^WiFi settings cleared; AP only$/, function() { return 'تم مسح إعدادات الواي فاي؛ نقطة الوصول فقط'; }]
+    ];
+    for (var i = 0; i < rules.length; i++) {
+      var m = rules[i][0].exec(text);
+      if (m) {
+        return rules[i][1](m);
+      }
+    }
+    return text;
+  }
+
+  var lang = 'ar';
+  try {
+    var saved = localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved === 'en' || saved === 'ar') {
+      lang = saved;
+    }
+  } catch (e) {}
+
+  function t(key) {
+    return STRINGS[lang][key];
+  }
 
   var statusEl = root.querySelector('.pt-status');
   var statusTextEl = root.querySelector('.pt-status-text');
@@ -86,8 +241,12 @@
   var eventsListEl = root.querySelector('.pt-events-list');
   var messageEl = root.querySelector('.pt-message');
   var rebootBtn = root.querySelector('.pt-reboot');
+  var langBtn = root.querySelector('.pt-lang');
 
   var lastHeartbeatAt = Date.now();
+  var onlineState = null;  // null = still checking
+  var lastUptime = null;
+  var eventsError = null;
   var relays = [];
 
   function token() {
@@ -106,19 +265,31 @@
     showMessage.timer = setTimeout(function() { messageEl.hidden = true; }, 6000);
   }
 
-  // Disables a button and shows `label` until `promise` settles, so a press visibly
-  // registers and can't be repeated while the board is answering.
-  function whileBusy(btn, label, promise) {
-    var original = btn.textContent;
+  function relayMessage(relay, text) {
+    return t('relay')(relay.number) + ': ' + text;
+  }
+
+  // Puts a button's normal label back, in the current language.
+  function relabel(btn) {
+    if (btn === fwInstallBtn) {
+      renderFirmware();
+    } else if (btn.getAttribute('data-i18n')) {
+      btn.textContent = t(btn.getAttribute('data-i18n'));
+    }
+  }
+
+  // Disables a button and shows the `busyKey` text until `promise` settles, so a press
+  // visibly registers and can't be repeated while the board is answering.
+  function whileBusy(btn, busyKey, promise) {
     btn.disabled = true;
-    btn.textContent = label;
+    btn.textContent = t(busyKey);
     return promise.then(function(result) {
       btn.disabled = false;
-      btn.textContent = original;
+      relabel(btn);
       return result;
     }, function(err) {
       btn.disabled = false;
-      btn.textContent = original;
+      relabel(btn);
       throw err;
     });
   }
@@ -133,7 +304,7 @@
       body: JSON.stringify({ method: method, params: params, timeout: 8000 })
     }).then(function(r) {
       if (r.status === 504) {
-        throw new Error('the board did not answer (offline or reconnecting)');
+        throw new Error(t('noAnswer'));
       }
       if (!r.ok) {
         throw new Error('HTTP ' + r.status);
@@ -142,12 +313,24 @@
     });
   }
 
+  function checkReply(reply) {
+    if (reply && reply.success === false) {
+      throw new Error(reply.error || t('rejected'));
+    }
+    return reply;
+  }
+
   // ---- online / offline ----
 
   function setOnline(isOnline) {
-    statusEl.classList.toggle('is-online', isOnline);
-    statusEl.classList.toggle('is-offline', !isOnline);
-    statusTextEl.textContent = isOnline ? 'Online' : 'Offline';
+    onlineState = isOnline;
+    renderOnline();
+  }
+
+  function renderOnline() {
+    statusEl.classList.toggle('is-online', onlineState === true);
+    statusEl.classList.toggle('is-offline', onlineState === false);
+    statusTextEl.textContent = onlineState === null ? t('checking') : onlineState ? t('online') : t('offline');
   }
 
   setInterval(function() {
@@ -163,24 +346,25 @@
     var el = document.createElement('div');
     el.className = 'pt-relay';
     var buttons = MODES.map(function(m) {
-      return '<button type="button" class="pt-mode" data-mode="' + m.key + '">' + m.label + '</button>';
+      return '<button type="button" class="pt-mode" data-mode="' + m + '"></button>';
     }).join('');
     el.innerHTML =
-      '<div class="pt-relay-head"><span class="pt-relay-name">Relay ' + number + '</span>' +
+      '<div class="pt-relay-head"><span class="pt-relay-name"></span>' +
       '<span class="pt-relay-state">—</span></div>' +
       '<div class="pt-modes">' + buttons + '</div>' +
       '<div class="pt-rules"><div class="pt-rules-list">—</div>' +
-      '<button type="button" class="pt-rules-edit">Edit rules</button></div>' +
+      '<button type="button" class="pt-rules-edit" data-i18n="editRules"></button></div>' +
       '<div class="pt-editor" hidden><div class="pt-editor-rows"></div>' +
       '<div class="pt-editor-actions">' +
-      '<button type="button" class="pt-editor-add">+ Add rule</button>' +
-      '<button type="button" class="pt-editor-cancel">Cancel</button>' +
-      '<button type="button" class="pt-editor-save">Save</button></div></div>';
+      '<button type="button" class="pt-editor-add" data-i18n="addRule"></button>' +
+      '<button type="button" class="pt-editor-cancel" data-i18n="cancel"></button>' +
+      '<button type="button" class="pt-editor-save"></button></div></div>';
     relaysEl.appendChild(el);
 
     var relay = {
       number: number,
       el: el,
+      nameEl: el.querySelector('.pt-relay-name'),
       stateEl: el.querySelector('.pt-relay-state'),
       modeButtons: el.querySelectorAll('.pt-mode'),
       rulesListEl: el.querySelector('.pt-rules-list'),
@@ -205,7 +389,7 @@
     relay.editBtn.addEventListener('click', function() { openEditor(relay); });
     el.querySelector('.pt-editor-add').addEventListener('click', function() {
       if (relay.editorRowsEl.children.length >= MAX_RULES) {
-        showMessage('Relay ' + relay.number + ': at most ' + MAX_RULES + ' rules.', true);
+        showMessage(relayMessage(relay, t('maxRules')(MAX_RULES)), true);
         return;
       }
       addEditorRow(relay, { prayer: 1, offset: 0, on: true });
@@ -238,8 +422,7 @@
   }
 
   function describeRule(rule) {
-    var offset = rule.offset === 0 ? 'at ' : (Math.abs(rule.offset) + ' min ' + (rule.offset > 0 ? 'after ' : 'before '));
-    return (rule.on ? 'ON ' : 'OFF ') + offset + PRAYER_NAMES[rule.prayer];
+    return t('describeRule')(rule, t('prayers')[rule.prayer]);
   }
 
   function renderRules(relay) {
@@ -250,7 +433,7 @@
     var rules = parseRules(relay.rulesText);
     relay.rulesListEl.innerHTML = '';
     if (rules.length === 0) {
-      relay.rulesListEl.textContent = 'No rules';
+      relay.rulesListEl.textContent = t('noRules');
       return;
     }
     rules.forEach(function(rule) {
@@ -261,18 +444,32 @@
     });
   }
 
+  // Sets the visible texts of an editor row without touching its selected values.
+  function labelEditorRow(row) {
+    var stateOptions = row.querySelector('.pt-ed-state').options;
+    stateOptions[0].textContent = t('turnOn');
+    stateOptions[1].textContent = t('turnOff');
+    var prayerOptions = row.querySelector('.pt-ed-prayer').options;
+    for (var i = 0; i < prayerOptions.length; i++) {
+      prayerOptions[i].textContent = t('prayers')[i];
+    }
+    row.querySelector('.pt-ed-offset').title = t('offsetHint');
+    row.querySelector('.pt-ed-delete').title = t('remove');
+  }
+
   function addEditorRow(relay, rule) {
     var row = document.createElement('div');
     row.className = 'pt-editor-row';
-    var prayers = PRAYER_NAMES.map(function(name, i) {
-      return '<option value="' + i + '"' + (i === rule.prayer ? ' selected' : '') + '>' + name + '</option>';
+    var prayers = t('prayers').map(function(name, i) {
+      return '<option value="' + i + '"' + (i === rule.prayer ? ' selected' : '') + '></option>';
     }).join('');
     row.innerHTML =
-      '<select class="pt-ed-state"><option value="1"' + (rule.on ? ' selected' : '') + '>Turn ON</option>' +
-      '<option value="0"' + (rule.on ? '' : ' selected') + '>Turn OFF</option></select>' +
+      '<select class="pt-ed-state"><option value="1"' + (rule.on ? ' selected' : '') + '></option>' +
+      '<option value="0"' + (rule.on ? '' : ' selected') + '></option></select>' +
       '<input class="pt-ed-offset" type="number" min="-1439" max="1439" value="' + rule.offset + '">' +
       '<select class="pt-ed-prayer">' + prayers + '</select>' +
-      '<button type="button" class="pt-ed-delete" title="Remove">&times;</button>';
+      '<button type="button" class="pt-ed-delete">&times;</button>';
+    labelEditorRow(row);
     row.querySelector('.pt-ed-delete').addEventListener('click', function() { row.remove(); });
     relay.editorRowsEl.appendChild(row);
   }
@@ -283,12 +480,16 @@
     relay.editorEl.hidden = false;
   }
 
+  function renderSaveButton(relay) {
+    relay.saveBtn.disabled = relay.pendingRules !== null;
+    relay.saveBtn.textContent = relay.pendingRules !== null ? t('saving') : t('save');
+  }
+
   function clearPendingRules(relay) {
     clearTimeout(relay.rulesTimer);
     relay.pendingRules = null;
     relay.rulesTimer = null;
-    relay.saveBtn.disabled = false;
-    relay.saveBtn.textContent = 'Save';
+    renderSaveButton(relay);
   }
 
   function saveRules(relay) {
@@ -297,7 +498,7 @@
     for (var i = 0; i < rows.length; i++) {
       var offset = parseInt(rows[i].querySelector('.pt-ed-offset').value, 10);
       if (isNaN(offset) || offset < -1439 || offset > 1439) {
-        showMessage('Relay ' + relay.number + ': offsets must be whole minutes between -1439 and 1439.', true);
+        showMessage(relayMessage(relay, t('badOffset')), true);
         return;
       }
       rules.push({
@@ -309,32 +510,32 @@
 
     var text = formatRules(rules);
     relay.pendingRules = text;
-    relay.saveBtn.disabled = true;
-    relay.saveBtn.textContent = 'Saving…';
+    renderSaveButton(relay);
     relay.rulesTimer = setTimeout(function() {
       clearPendingRules(relay);
-      showMessage('Relay ' + relay.number + ': no confirmation from the board yet.', true);
+      showMessage(relayMessage(relay, t('noConfirm')), true);
     }, PENDING_TIMEOUT_MS);
 
-    sendRpc('set_rules', { relay: relay.number, rules: text }).then(function(reply) {
-      if (reply && reply.success === false) {
-        throw new Error(reply.error || 'rejected by the board');
-      }
-      // Confirmed when the board republishes relayN_rules with the same text.
-    }).catch(function(err) {
+    sendRpc('set_rules', { relay: relay.number, rules: text }).then(checkReply).catch(function(err) {
+      // Success is confirmed when the board republishes relayN_rules with the same text.
       clearPendingRules(relay);
-      showMessage('Relay ' + relay.number + ': ' + err.message, true);
+      showMessage(relayMessage(relay, err.message), true);
     });
   }
 
   // ---- events ----
 
   var events = [];
+  var eventsLoaded = false;
 
   function renderEvents() {
     eventsListEl.innerHTML = '';
-    if (events.length === 0) {
-      eventsListEl.innerHTML = '<div class="pt-events-empty">No events yet.</div>';
+    var empty = events.length === 0 ? (eventsError !== null ? t('eventsFailed')(eventsError) : t('noEvents')) : null;
+    if (empty !== null) {
+      var emptyEl = document.createElement('div');
+      emptyEl.className = 'pt-events-empty';
+      emptyEl.textContent = empty;
+      eventsListEl.appendChild(emptyEl);
       return;
     }
     events.forEach(function(e) {
@@ -342,9 +543,9 @@
       row.className = 'pt-event';
       var time = document.createElement('span');
       time.className = 'pt-event-time';
-      time.textContent = new Date(e.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      time.textContent = new Date(e.ts).toLocaleString(t('locale'), { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
       var text = document.createElement('span');
-      text.textContent = e.value;
+      text.textContent = t('event')(e.value);
       row.appendChild(time);
       row.appendChild(text);
       eventsListEl.appendChild(row);
@@ -371,16 +572,19 @@
       }
       return r.json();
     }).then(function(data) {
+      eventsLoaded = true;
       (data.event || []).forEach(addEvent);
       renderEvents();
     }).catch(function(err) {
-      eventsListEl.innerHTML = '<div class="pt-events-empty">Could not load events: ' + err.message + '</div>';
+      eventsLoaded = true;
+      eventsError = err.message;
+      renderEvents();
     });
   }
 
   function renderRelay(relay) {
     relay.el.classList.toggle('is-on', relay.on === true);
-    relay.stateEl.textContent = relay.on === null ? '—' : (relay.on ? 'ON' : 'OFF');
+    relay.stateEl.textContent = relay.on === null ? '—' : (relay.on ? t('stateOn') : t('stateOff'));
     for (var i = 0; i < relay.modeButtons.length; i++) {
       var btn = relay.modeButtons[i];
       var mode = btn.getAttribute('data-mode');
@@ -404,19 +608,15 @@
     relay.pendingTimer = setTimeout(function() {
       clearPending(relay);
       renderRelay(relay);
-      showMessage('Relay ' + relay.number + ': no confirmation from the board yet.', true);
+      showMessage(relayMessage(relay, t('noConfirm')), true);
     }, PENDING_TIMEOUT_MS);
     renderRelay(relay);
 
-    sendRpc('set_relay_mode', { relay: relay.number, mode: mode }).then(function(reply) {
-      if (reply && reply.success === false) {
-        throw new Error(reply.error || 'rejected by the board');
-      }
-      // Success means "queued"; the card switches when relayN_mode telemetry arrives.
-    }).catch(function(err) {
+    // Success means "queued"; the card switches when relayN_mode telemetry arrives.
+    sendRpc('set_relay_mode', { relay: relay.number, mode: mode }).then(checkReply).catch(function(err) {
       clearPending(relay);
       renderRelay(relay);
-      showMessage('Relay ' + relay.number + ': ' + err.message, true);
+      showMessage(relayMessage(relay, err.message), true);
     });
   }
 
@@ -431,7 +631,7 @@
     var d = Math.floor(s / 86400);
     var h = Math.floor((s % 86400) / 3600);
     var m = Math.floor((s % 3600) / 60);
-    return d > 0 ? d + 'd ' + h + 'h' : h > 0 ? h + 'h ' + m + 'm' : m + 'm';
+    return t('uptime')(d, h, m);
   }
 
   function setText(selector, text) {
@@ -488,6 +688,7 @@
       if (key === 'rssi') {
         value = value + ' dBm';
       } else if (key === 'uptime_s') {
+        lastUptime = value;
         value = formatUptime(value);
       } else if (key === 'fw_waiting') {
         firmware.waiting = value || '';
@@ -509,7 +710,7 @@
       if (relay.pendingRules !== null && relay.pendingRules === relay.rulesText) {
         clearPendingRules(relay);
         relay.editorEl.hidden = true;
-        showMessage('Relay ' + relay.number + ': rules saved.', false);
+        showMessage(relayMessage(relay, t('rulesSaved')), false);
       }
       renderRules(relay);
     });
@@ -596,63 +797,109 @@
   function renderFirmware() {
     autoUpdateBox.checked = firmware.autoUpdate;
     fwInstallBtn.hidden = !firmware.waiting || firmware.autoUpdate;
-    fwInstallBtn.textContent = 'Install ' + firmware.waiting;
+    if (!fwInstallBtn.disabled) {
+      fwInstallBtn.textContent = t('install')(firmware.waiting);
+    }
     setText('[data-attr="fw_waiting"]', !firmware.waiting ? '' :
-      firmware.autoUpdate ? ' (update ' + firmware.waiting + ' installs when relays are idle)'
-                          : ' (update ' + firmware.waiting + ' waiting for Install)');
+      firmware.autoUpdate ? t('fwWaitingAuto')(firmware.waiting) : t('fwWaitingManual')(firmware.waiting));
   }
 
   autoUpdateBox.addEventListener('change', function() {
     var enabled = autoUpdateBox.checked;
-    sendRpc('set_auto_update', { enabled: enabled }).then(function(reply) {
-      if (reply && reply.success === false) {
-        throw new Error(reply.error || 'rejected by the board');
-      }
-      showMessage('Automatic updates ' + (enabled ? 'on' : 'off') + '.', false);
+    sendRpc('set_auto_update', { enabled: enabled }).then(checkReply).then(function() {
+      showMessage(t('autoUpdateSet')(enabled), false);
     }).catch(function(err) {
       autoUpdateBox.checked = !enabled;
-      showMessage('Auto-update: ' + err.message, true);
+      showMessage(t('autoUpdateErr') + ': ' + err.message, true);
     });
   });
 
   fwInstallBtn.addEventListener('click', function() {
-    if (!confirm('Install ' + firmware.waiting + '? The board restarts once all relays are OFF and no rule is due in 15 minutes; relays stay OFF for about 10 seconds.')) {
+    if (!confirm(t('installConfirm')(firmware.waiting))) {
       return;
     }
-    whileBusy(fwInstallBtn, 'Requesting…', sendRpc('fw_install', {})).then(function(reply) {
-      if (reply && reply.success === false) {
-        throw new Error(reply.error || 'rejected by the board');
-      }
-      showMessage('Install requested; it starts once the relays are idle.', false);
+    whileBusy(fwInstallBtn, 'requesting', sendRpc('fw_install', {})).then(checkReply).then(function() {
+      showMessage(t('installRequested'), false);
     }).catch(function(err) {
-      showMessage('Install: ' + err.message, true);
+      showMessage(t('installErr') + ': ' + err.message, true);
     });
   });
 
   var fwCheckBtn = root.querySelector('.pt-fw-check');
   fwCheckBtn.addEventListener('click', function() {
-    whileBusy(fwCheckBtn, 'Checking…', sendRpc('fw_check', {})).then(function(reply) {
+    whileBusy(fwCheckBtn, 'checkingUpdate', sendRpc('fw_check', {})).then(function(reply) {
       // The board replies before the server answers its new request, so "waiting" only
       // reflects what was known before this check; the footer's fw_waiting follows.
-      showMessage('Running ' + reply.current + (reply.waiting ? '; update ' + reply.waiting + ' is waiting for the relays to be idle.' : '. Asked the server for an assigned update; if one exists it installs once the relays are idle.'), false);
+      showMessage(t('fwCheckReply')(reply), false);
     }).catch(function(err) {
-      showMessage('Update check: ' + err.message, true);
+      showMessage(t('updateCheckErr') + ': ' + err.message, true);
     });
   });
 
   // ---- reboot ----
 
   rebootBtn.addEventListener('click', function() {
-    if (!confirm('Restart the board? All relays switch OFF for about 10 seconds while it starts.')) {
+    if (!confirm(t('rebootConfirm'))) {
       return;
     }
-    whileBusy(rebootBtn, 'Restarting…', sendRpc('reboot', {})).then(function() {
-      showMessage('Restarting…', false);
+    whileBusy(rebootBtn, 'restarting', sendRpc('reboot', {})).then(function() {
+      showMessage(t('restarting'), false);
     }).catch(function(err) {
-      showMessage('Reboot: ' + err.message, true);
+      showMessage(t('rebootErr') + ': ' + err.message, true);
     });
   });
 
+  // ---- language switch ----
+
+  function applyLanguage() {
+    root.setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+    root.setAttribute('lang', lang);
+    langBtn.textContent = t('langButton');
+    var labelled = root.querySelectorAll('[data-i18n]');
+    for (var i = 0; i < labelled.length; i++) {
+      if (!labelled[i].disabled) {
+        labelled[i].textContent = t(labelled[i].getAttribute('data-i18n'));
+      }
+    }
+    var prayerNames = root.querySelectorAll('[data-prayer]');
+    for (var p = 0; p < prayerNames.length; p++) {
+      prayerNames[p].textContent = t('prayers')[Number(prayerNames[p].getAttribute('data-prayer'))];
+    }
+    renderOnline();
+    relays.forEach(function(relay) {
+      relay.nameEl.textContent = t('relay')(relay.number);
+      for (var b = 0; b < relay.modeButtons.length; b++) {
+        relay.modeButtons[b].textContent = t('mode')[relay.modeButtons[b].getAttribute('data-mode')];
+      }
+      renderSaveButton(relay);
+      renderRelay(relay);
+      renderRules(relay);
+      var rows = relay.editorRowsEl.querySelectorAll('.pt-editor-row');
+      for (var r = 0; r < rows.length; r++) {
+        labelEditorRow(rows[r]);
+      }
+    });
+    if (eventsLoaded || events.length) {
+      renderEvents();
+    } else {
+      eventsListEl.innerHTML = '<div class="pt-events-empty"></div>';
+      eventsListEl.firstChild.textContent = t('loading');
+    }
+    if (lastUptime !== null) {
+      setText('[data-attr="uptime_s"]', formatUptime(lastUptime));
+    }
+    renderFirmware();
+  }
+
+  langBtn.addEventListener('click', function() {
+    lang = lang === 'ar' ? 'en' : 'ar';
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, lang);
+    } catch (e) {}
+    applyLanguage();
+  });
+
+  applyLanguage();
   loadEventHistory();
   connectWs();
 })();

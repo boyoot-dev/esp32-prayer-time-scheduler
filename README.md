@@ -198,7 +198,7 @@ Runtime settings (WiFi and ThingsBoard) are entered on the `/network` page and s
 - The ESP32 system clock keeps UTC. At boot it is set from a trusted RTC, so TLS certificate checks work before NTP answers.
 - All code reads the time through `currentTime()` in [src/clock_sync.cpp](src/clock_sync.cpp): the RTC when it reads sane, otherwise the system clock once NTP or a browser sync has set it since boot.
 - When NTP syncs (on WiFi, roughly hourly) and the RTC is off by 2 s or more, or automation is currently off, the RTC is corrected through `applyClockSync()` in [src/clock_sync.cpp](src/clock_sync.cpp). The browser sync on page load uses the same function. A correction reloads today's schedule, re-evaluates automation and restores relay states. It is logged only when automation turns on or off, or the clock jumps by more than 2 minutes.
-- The browser sync converts the visitor's clock to Egypt standard time with a hard-coded DST window (`isEgyptDST()` in the inlined JS in [src/web_ui.cpp](src/web_ui.cpp), and a copy in [src/main.cpp](src/main.cpp) for the compile-time fallback). **This is Egypt-specific.** NTP doesn't need it, because it applies the fixed UTC+2 offset.
+- The browser sync, like NTP, takes the visitor's absolute (UTC) time and adds the fixed UTC+2 offset (`syncClockFromBrowser()` in the inlined JS in [src/web_ui.cpp](src/web_ui.cpp)), so the phone's time zone and DST setting are ignored. Only the compile-time fallback in [src/main.cpp](src/main.cpp) still guesses DST (`isEgyptDST()`), because `__DATE__`/`__TIME__` are the build PC's local time.
 
 ## ThingsBoard
 
@@ -332,8 +332,9 @@ Routes are registered in `configureWebServer()` in [src/web_ui.cpp](src/web_ui.c
 |---|---|---|
 | `GET` | `/` | Main page: clock, RTC/schedule/automation/WiFi status, prayer times, CSV upload, relay cards with rule tables, event log |
 | `POST` | `/` | With `save_rules`, saves all relays' rules (fields `r{relay}i{index}_p/_o/_s`) |
-| `GET` | `/relay` | `relay` (0–3) + `mode` (0 AUTO, 1 MANUAL ON, 2 MANUAL OFF) |
-| `GET` | `/status` | JSON `{"relays":[{"mode":0-2,"on":bool,"rules":"<rules text>"}]}`; polled by the main page every 3 s |
+| `GET` | `/relay` | `relay` (0–3) + `mode` (0 AUTO, 1 MANUAL ON, 2 MANUAL OFF); answers with the `/status` JSON |
+| `GET` | `/status` | JSON `{"relays":[{"mode":0-2,"on":bool,"rules":"<rules text>"}],"calendar":bool,"auto":bool,"prayers":["HH:MM",...]}`; polled by the main page every 3 s |
+| `GET` | `/log` | The event log as plain text |
 | `GET` | `/time-sync` | `y, mo, d, h, mi, s`: set the RTC from the browser (called on every page load) |
 | `POST` | `/upload` | Multipart field `update`: replaces `/schedule.csv` |
 | `GET` | `/network` | Network status (WiFi, AP, NTP, ThingsBoard) and the WiFi + ThingsBoard forms |
@@ -343,7 +344,9 @@ Routes are registered in `configureWebServer()` in [src/web_ui.cpp](src/web_ui.c
 
 Password and token fields are never sent back to the browser. Leaving them blank keeps the saved value; for WiFi, only while the network name is unchanged.
 
-The main page updates relay modes and ON/OFF badges live from `/status`, so changes made from ThingsBoard appear within 3 s. Rules changed elsewhere also refresh live, unless that relay's rule table has unsaved local edits (it no longer matches what the page loaded). In that case the page shows a "reload" notice on that relay instead of discarding the edits. Saving the edited table would still overwrite the newer rules.
+Every action on both pages (relay buttons, Save rules, CSV upload, and the WiFi, ThingsBoard and firmware forms) runs in the background with `fetch` and shows the result as a short message, without reloading the page. The page adds `ajax=1` to the query string. With it, `/` (save), `/upload` and `/relay` answer with the `/status` JSON, and `/network`, `/thingsboard` and `/firmware` answer with the message text (HTTP 400 for invalid input). Without it they still redirect with a 303, so the forms also work with JavaScript off. After a settings-page action, the page re-reads `/network` and swaps in only the status and firmware cards, never the forms being typed in.
+
+The main page updates relay modes and ON/OFF badges live from `/status`, so changes made from ThingsBoard appear within 3 s. Rules changed elsewhere also refresh live, unless that relay's rule table has unsaved local edits (it no longer matches what the page loaded). In that case the page shows a notice on that relay instead of discarding the edits; its "Show them" button loads the device's rules into the table. Saving the edited table would still overwrite the newer rules.
 
 The page is streamed in chunks (`sendContent`) to keep RAM use low. Arduino's `WebServer` handles one client at a time, so a phone holding an idle connection open can delay other requests by a few seconds.
 

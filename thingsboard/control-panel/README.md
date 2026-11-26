@@ -10,6 +10,11 @@ One ThingsBoard "HTML Card" widget for a whole Prayer Timer board:
 - The last 10 event-log entries
 - Firmware version (plus any update waiting for the relays to go idle), IP, WiFi signal,
   uptime, and a Reboot button
+- Arabic (right-to-left, the default) or English, switched by the button in the status
+  bar and remembered per browser. All texts are in `STRINGS` in the script. The board
+  logs events in English; `translateEventAr()` turns the known messages into Arabic, and
+  its patterns are copied in the board's own page ([src/web_ui.cpp](../../src/web_ui.cpp)),
+  so change both when an event text changes
 
 ## Setup
 

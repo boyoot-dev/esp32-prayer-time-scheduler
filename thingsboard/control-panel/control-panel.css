@@ -47,7 +47,29 @@
 .pt-chips {
   display: flex;
   gap: 6px;
-  margin-left: auto;
+  margin-inline-start: auto;
+}
+.pt-lang {
+  padding: 2px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+/* Arabic: Segoe UI and Roboto have Arabic glyphs; Tahoma is the Windows fallback. */
+.pt-panel[dir="rtl"] {
+  font-family: "Segoe UI", Tahoma, Roboto, "Noto Sans Arabic", sans-serif;
+}
+/* Times, versions, IPs and offsets stay left-to-right inside Arabic text. */
+.pt-prayer-time,
+.pt-event-time,
+.pt-ed-offset,
+.pt-footer b {
+  direction: ltr;
+  unicode-bidi: isolate;
 }
 .pt-chip {
   padding: 3px 9px;
@@ -97,12 +119,12 @@
 .pt-relay {
   padding: 12px;
   border: 1px solid var(--border);
-  border-left: 4px solid #d1d5db;
+  border-inline-start: 4px solid #d1d5db;
   border-radius: 8px;
   background: #fff;
 }
 .pt-relay.is-on {
-  border-left-color: var(--green);
+  border-inline-start-color: var(--green);
 }
 .pt-relay-head {
   display: flex;
@@ -187,7 +209,7 @@
   display: inline-block;
   width: 7px;
   height: 7px;
-  margin-right: 6px;
+  margin-inline-end: 6px;
   border-radius: 50%;
   background: var(--red);
 }
@@ -299,7 +321,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  margin-left: auto;
+  margin-inline-start: auto;
   color: var(--text);
   font-weight: 600;
   cursor: pointer;

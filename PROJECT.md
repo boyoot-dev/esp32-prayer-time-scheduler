@@ -89,14 +89,15 @@ Dashboard widget: [thingsboard/control-panel/](thingsboard/control-panel/).
 |---|---|---|
 | `GET`/`POST` | `/` | Main page / save all rules (`save_rules`) |
 | `GET` | `/relay` | `relay` 0–3, `mode` 0–2 |
-| `GET` | `/status` | Relay modes, states, rules as JSON (polled every 3 s) |
+| `GET` | `/status` | Relay modes, states, rules, schedule state as JSON (polled every 3 s; also the answer to `/relay` and to AJAX saves/uploads) |
+| `GET` | `/log` | Event log, plain text |
 | `GET` | `/time-sync` | `y, mo, d, h, mi, s` |
 | `POST` | `/upload` | Schedule CSV (field `update`) |
 | `GET`/`POST` | `/network` | Network status / save WiFi settings |
 | `POST` | `/thingsboard` | Save ThingsBoard settings (restarts if already connected) |
 | `POST` | `/firmware` | `action=save\|check\|install` |
 
-No authentication on any route.
+POSTs with `?ajax=1` answer with data instead of a 303 redirect, so the page never reloads. No authentication on any route.
 
 ## Storage
 
