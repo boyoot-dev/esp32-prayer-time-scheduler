@@ -39,7 +39,7 @@ Cross-core only through: `DeviceState` snapshot (250 ms, spinlock), rules-text s
 ## Network
 
 - AP `PrayerTimer-Setup` / `password123` at `192.168.4.1`, always on
-- WiFi station from NVS settings; retry 15 s (2 min while AP has clients); hostname `prayertimer.local`
+- WiFi station from NVS settings; retry backs off 15 s -> 1 min -> 5 min (at least 2 min while AP has clients); library auto-reconnect off; hostname `prayertimer.local`
 - Link watchdog: while ThingsBoard is down, ping gateway every 60 s, rejoin WiFi after 2 failures; never reboots
 
 ## Time

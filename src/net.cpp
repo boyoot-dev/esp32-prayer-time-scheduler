@@ -11,9 +11,16 @@
 
 namespace
 {
-// Each WiFi.begin() scans across channels, which briefly drops clients on the always-on
-// AP, so retry rarely while someone is connected to it (e.g. fixing a wrong password).
+// Each WiFi.begin() scans every channel, taking the radio off the always-on AP's channel
+// for a second or two, which makes the local page slow. So join attempts back off while
+// the saved network stays out of reach, and are rarer still while someone is on the AP
+// (e.g. fixing a wrong password). The library's own auto-reconnect is turned off in
+// beginNetwork(): it retried "network not found" immediately, scanning nonstop.
 constexpr unsigned long STA_RETRY_MS = 15000;
+constexpr unsigned long STA_RETRY_SLOW_MS = 60000;
+constexpr unsigned long STA_RETRY_IDLE_MS = 300000;
+constexpr int STA_FAST_ATTEMPTS = 4;  // first minute after losing the network
+constexpr int STA_SLOW_ATTEMPTS = 10; // then about 6 more minutes at 1 per minute
 constexpr unsigned long STA_RETRY_WITH_AP_CLIENTS_MS = 120000;
 
 // The WiFi driver can keep reporting WL_CONNECTED after the link has silently died.
@@ -28,6 +35,7 @@ volatile bool reconnectRequested = false;
 bool wasConnected = false;
 bool mdnsStarted = false;
 unsigned long lastStaAttempt = 0;
+int staAttempts = 0; // join attempts since the last successful connection
 unsigned long lastLinkCheck = 0;
 int linkFails = 0;
 
@@ -54,7 +62,8 @@ void joinWifi()
         return;
 
     applyIpConfig();
-    Serial.println("Joining WiFi " + settings.ssid);
+    staAttempts++;
+    Serial.printf("Joining WiFi %s (attempt %d)\n", settings.ssid.c_str(), staAttempts);
     WiFi.begin(settings.ssid.c_str(), settings.password.c_str());
 }
 
@@ -63,6 +72,7 @@ void manageWifi(unsigned long now)
     if (reconnectRequested)
     {
         reconnectRequested = false;
+        staAttempts = 0;
         settings = loadNetworkSettings();
         WiFi.disconnect(false);
         joinWifi();
@@ -74,15 +84,24 @@ void manageWifi(unsigned long now)
     {
         wasConnected = connected;
         if (connected)
+        {
+            staAttempts = 0;
             Serial.println("WiFi connected, IP " + WiFi.localIP().toString() + ", RSSI " + String(WiFi.RSSI()));
+        }
         else
+        {
             Serial.println("WiFi disconnected");
+        }
     }
 
     if (connected || settings.ssid.length() == 0)
         return;
 
-    unsigned long retryMs = WiFi.softAPgetStationNum() > 0 ? STA_RETRY_WITH_AP_CLIENTS_MS : STA_RETRY_MS;
+    unsigned long retryMs = staAttempts < STA_FAST_ATTEMPTS   ? STA_RETRY_MS
+                            : staAttempts < STA_SLOW_ATTEMPTS ? STA_RETRY_SLOW_MS
+                                                              : STA_RETRY_IDLE_MS;
+    if (WiFi.softAPgetStationNum() > 0 && retryMs < STA_RETRY_WITH_AP_CLIENTS_MS)
+        retryMs = STA_RETRY_WITH_AP_CLIENTS_MS;
     if (now - lastStaAttempt >= retryMs)
         joinWifi();
 }
@@ -168,6 +187,8 @@ void beginNetwork()
     WiFi.setHostname(NETWORK_HOSTNAME);
     WiFi.mode(WIFI_AP_STA);
     WiFi.setSleep(false);
+    // manageWifi() owns every join attempt; see STA_RETRY_MS.
+    WiFi.setAutoReconnect(false);
     // The default fast scan joins the first access point with the network name, which on
     // a mesh or extender setup can be a distant one (seen: -86 dBm with a -55 dBm node in
     // range). A full scan lets the driver pick the strongest.

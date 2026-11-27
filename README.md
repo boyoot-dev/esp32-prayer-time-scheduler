@@ -189,7 +189,7 @@ Runtime settings (WiFi and ThingsBoard) are entered on the `/network` page and s
 - The setup AP `PrayerTimer-Setup` (`192.168.4.1`) is **always on**, also while the board is connected to WiFi, so the local page stays reachable on site even if the router changes.
 - With a WiFi network saved, the board joins it as a station. It is then also reachable at its LAN IP and at `http://prayertimer.local`.
 - With no network saved, the board is AP-only and behaves like the original offline design.
-- Station retries run every 15 s, slowing to every 2 minutes while someone is connected to the AP. Each retry scans across channels, which briefly drops AP clients, and that would get in the way of fixing a wrong password.
+- Station retries back off while the saved network is out of reach: every 15 s for the first minute, then every minute for about 6 minutes, then every 5 minutes; never more often than every 2 minutes while someone is connected to the AP. Each retry scans every channel, which takes the radio off the AP's channel for a second or two and makes the local page slow. The WiFi library's own auto-reconnect is turned off, because it retried "network not found" immediately and scanned nonstop.
 - **Dead-link watchdog:** the ESP32 WiFi driver can keep reporting "connected" after the link has died. While ThingsBoard is not connected, the board pings the gateway once a minute; two failed checks in a row force a WiFi rejoin. It never reboots for this, because it drives relays.
 
 ### Time
